@@ -114,7 +114,7 @@ def _write_yaml_model(
     sequence_indent: int | None = None,
     sequence_dash_offset: int | None = None,
     custom_yaml_writer: YAML | None = None,
-    **json_kwargs,
+    **json_kwargs: Any,
 ) -> None:
     """Write YAML model to the stream object.
 
@@ -188,7 +188,7 @@ def to_yaml_str(
     sequence_indent: int | None = None,
     sequence_dash_offset: int | None = None,
     custom_yaml_writer: YAML | None = None,
-    **json_kwargs,
+    **json_kwargs: Any,
 ) -> str:
     """Generate a YAML string representation of the model.
 
@@ -244,7 +244,7 @@ def to_yaml_file(
     sequence_indent: int | None = None,
     sequence_dash_offset: int | None = None,
     custom_yaml_writer: YAML | None = None,
-    **json_kwargs,
+    **json_kwargs: Any,
 ) -> None:
     """Write a YAML file representation of the model.
 
