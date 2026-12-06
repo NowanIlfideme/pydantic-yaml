@@ -20,22 +20,36 @@ on:
         required: false
         type: boolean
         default: false
+      windows-python-version:
+        description: "Python version for a single extra Windows job (highest resolution, all groups); empty to skip it"
+        required: false
+        type: string
+        default: "3.14"
 
 env:
   gha-uv-version: "0.11.23"
 
 jobs:
   test:
-    name: "Testing"
-    runs-on: ubuntu-latest
+    # Explicit name, matching the auto-generated one for the Linux jobs:
+    # the "Protect main branch" ruleset requires "Unit Tests / Testing (3.14, --only-dev, highest)" by name.
+    name: "Testing (${{ matrix.python-version }}, ${{ matrix.dep-groups }}, ${{ matrix.dependency-resolution }}${{ matrix.os != 'ubuntu-latest' && format(', {0}', matrix.os) || '' }})"
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
+    defaults:
+      run:
+        shell: bash # also on Windows (Git Bash), so steps behave the same everywhere
     strategy:
       fail-fast: ${{ inputs.fail-fast }}
       matrix:
+        os: ["ubuntu-latest"]
         python-version: ${{ fromJson(inputs.python-versions) }}
         dep-groups: ${{ fromJson(inputs.dep-groups) }}
         dependency-resolution: ${{ fromJson(inputs.dependency-resolution) }}
+        # One extra Windows job instead of a second full matrix (see #357).
+        # `include` can't be made conditional directly, so build it from the input.
+        include: ${{ fromJson(inputs.windows-python-version != '' && format('[{{"os":"windows-latest","python-version":"{0}","dep-groups":"--all-groups","dependency-resolution":"highest"}}]', inputs.windows-python-version) || '[]') }}
     steps:
       - uses: actions/checkout@v7
 
