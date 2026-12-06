@@ -57,7 +57,7 @@ def test_write_simple_model(model: BaseModel):
 @pytest.mark.xfail(pydantic.VERSION >= "2", reason="Pydantic v2 is stricter for Bytes types.")
 def test_secret_no_rt():
     """Test secret models properly failing to roundtrip."""
-    sm = SecretTstModel(ss="123", sb=b"321")  # type: ignore
+    sm = SecretTstModel(ss="123", sb=b"321")
     assert sm.ss.get_secret_value() == "123"
     assert sm.sb.get_secret_value() == b"321"
 
@@ -70,7 +70,7 @@ def test_secret_no_rt():
 @pytest.mark.xfail(pydantic.VERSION >= "2", reason="Pydantic v2 is stricter for Bytes types.")
 def test_secret_yes_rt():
     """Test 'fixed' secret models properly roundtripping."""
-    sm = SecretTstModelDumpable(ss="123", sb=b"321")  # type: ignore
+    sm = SecretTstModelDumpable(ss="123", sb=b"321")
     assert sm.ss.get_secret_value() == "123"
     assert sm.sb.get_secret_value() == b"321"
 
