@@ -38,7 +38,7 @@ def test_readme_basic_usage_v2():
             assert v > 0
             return v
 
-    m1 = MyModel(x=2, e="b", m=InnerModel(fld=1.5))  # type: ignore
+    m1 = MyModel(x=2, e="b", m=InnerModel(fld=1.5))
 
     # This dumps to YAML and JSON respectively
     yml = to_yaml_str(m1)
