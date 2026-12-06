@@ -1,0 +1,2 @@
+# Encoding fixtures are exact bytes (see src/test/data/encodings/generate.py).
+src/test/data/encodings/*.yaml binary

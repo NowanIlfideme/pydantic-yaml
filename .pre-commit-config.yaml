@@ -1,6 +1,8 @@
 # Configuration for pre-commit hooks, see: https://pre-commit.com/
 default_language_version:
   python: python3.10
+# Encoding fixtures are exact bytes (UTF-16/32, BOMs, CRLF, invalid UTF-8): never touch them.
+exclude: "^src/test/data/encodings/.*\\.yaml$"
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
