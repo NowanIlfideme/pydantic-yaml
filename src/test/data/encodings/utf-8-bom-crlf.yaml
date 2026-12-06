@@ -1,0 +1,12 @@
+﻿# Encoding test fixture: see generate.py
+name: Zoë Ångström
+greeting: Привет, мир
+cjk: 日本語テキスト
+emoji: 🐍✓
+combining: "é"
+rtl: שלום
+tags:
+- café
+- naïve
+mapping:
+  ключ: значение

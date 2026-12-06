@@ -8,7 +8,9 @@ Roundtrip comments with ruamel.yaml
     If you need to keep comments, you'll have to have parallel updating and validation.
 """
 
+import codecs
 import json
+import os
 import warnings
 from collections.abc import Mapping, Sequence
 from io import BytesIO, IOBase, StringIO
@@ -244,9 +246,11 @@ def to_yaml_file(
     sequence_indent: int | None = None,
     sequence_dash_offset: int | None = None,
     custom_yaml_writer: YAML | None = None,
+    encoding: str = "utf-8",
+    newline: str | None = "\n",
     **json_kwargs: Any,
 ) -> None:
-    """Write a YAML file representation of the model.
+    r"""Write a YAML file representation of the model.
 
     Parameters
     ----------
@@ -266,6 +270,12 @@ def to_yaml_file(
     custom_yaml_writer : None or YAML
         An instance of ruamel.yaml.YAML (or a subclass) to use as the writer.
         The above options will be set on it, if given.
+    encoding : str
+        Character encoding of the file, when `file` is a path. Must be a valid Python codec name.
+        Defaults to UTF-8, the YAML default, regardless of the platform's locale.
+    newline : None or str
+        Line ending of the file, when `file` is a path; same values as for `open()`.
+        Defaults to "\n" on every platform; `None` uses the platform's line ending.
     json_kwargs : Any
         Keyword arguments to pass `model.model_dump_json()`.
 
@@ -273,7 +283,13 @@ def to_yaml_file(
     -----
     This currently uses JSON dumping as an intermediary.
     This means that you can use `json_encoders` in your model.
+
+    For a stream, `encoding` and `newline` are already set by how the stream was
+    opened, so passing non-default values for them is an error.
     """
+    if newline not in (None, "", "\n", "\r", "\r\n"):
+        raise ValueError(f"Illegal newline value: {newline!r}")
+    codecs.lookup(encoding)  # raises LookupError for an unknown encoding
     write_kwargs = dict(
         add_comments=add_comments,
         default_flow_style=default_flow_style,
@@ -285,6 +301,11 @@ def to_yaml_file(
         **json_kwargs,
     )
     if isinstance(file, IOBase):  # open file handle
+        if encoding != "utf-8" or newline != "\n":
+            raise ValueError(
+                "`encoding` and `newline` only apply when writing to a path; "
+                "for a stream, set them when opening it."
+            )
         _write_yaml_model(file, model, **write_kwargs)  # type: ignore
         return
 
@@ -295,12 +316,19 @@ def to_yaml_file(
     else:
         raise TypeError(f"Expected Path, str, or stream, but got {file!r}")
 
-    # Serialize fully before opening the file: opening with mode="w" truncates it,
-    # so a serialization error would otherwise wipe the existing contents (see #347).
+    # Serialize and encode fully before opening the file: opening it truncates it, so a
+    # serialization or encoding error would otherwise wipe the existing contents (see #347).
     buffer = StringIO()
     _write_yaml_model(buffer, model, **write_kwargs)  # type: ignore
-    with file.open(mode="w") as f:
-        f.write(buffer.getvalue())
+    text = buffer.getvalue()
+    # Same line-ending translation as `open(..., newline=newline)` does on write.
+    if newline is None:
+        newline = os.linesep
+    if newline not in ("", "\n"):
+        text = text.replace("\n", newline)
+    # Explicit encoding, rather than the platform's locale encoding (see #351).
+    data = text.encode(encoding)
+    file.write_bytes(data)
 
 
 def parse_yaml_raw_as(model_type: type[T], raw: str | bytes | IOBase) -> T:
@@ -349,5 +377,7 @@ def parse_yaml_file_as(model_type: type[T], file: Path | str | IOBase) -> T:
     else:
         raise TypeError(f"Expected Path, str or IO, but got {file!r}")
 
-    with file.open(mode="r") as f:
+    # Binary mode: the YAML parser detects the encoding from the BOM (defaulting to UTF-8),
+    # as YAML 1.2 specifies, instead of using the platform's locale encoding (see #351).
+    with file.open(mode="rb") as f:
         return parse_yaml_raw_as(model_type, f)
