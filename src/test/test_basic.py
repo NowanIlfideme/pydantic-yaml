@@ -1,6 +1,7 @@
 """Tests for basic functionality."""
 
 from pathlib import Path
+from typing import Any
 
 import pydantic
 import pytest
@@ -83,3 +84,27 @@ def test_write_open_file(tmpdir):
     """Test writing to a pre-opened file."""
     with (Path(tmpdir) / "test_write_open_file.yaml").open(mode="w") as f:
         to_yaml_file(f, A(a="a"))
+
+
+@pytest.fixture
+def cp1252_default_encoding(monkeypatch: pytest.MonkeyPatch):
+    """Make ``Path.open`` behave as on Windows when no encoding is passed (cp1252 locale)."""
+    orig_open = Path.open
+
+    def _open(self: Path, mode: str = "r", *args: Any, **kwargs: Any):
+        if "b" not in mode and not args and kwargs.get("encoding") is None:
+            kwargs["encoding"] = "cp1252"
+        return orig_open(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", _open)
+
+
+def test_file_helpers_use_utf8(tmp_path: Path, cp1252_default_encoding: None):
+    """Files are written and read as UTF-8 regardless of the locale's default encoding."""
+    text = "Zażółć gęślą jaźń ✓ 日本語"
+    path = tmp_path / "unicode.yaml"
+    to_yaml_file(path, A(a=text))
+    assert path.read_bytes() == f"a: {text}\n".encode()
+
+    path.write_bytes(f"a: {text}\n".encode())
+    assert parse_yaml_file_as(A, path).a == text

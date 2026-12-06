@@ -295,7 +295,7 @@ def to_yaml_file(
     else:
         raise TypeError(f"Expected Path, str, or stream, but got {file!r}")
 
-    with file.open(mode="w") as f:
+    with file.open(mode="w", encoding="utf-8") as f:
         _write_yaml_model(f, model, **write_kwargs)  # type: ignore
         return
 
@@ -346,5 +346,5 @@ def parse_yaml_file_as(model_type: type[T], file: Path | str | IOBase) -> T:
     else:
         raise TypeError(f"Expected Path, str or IO, but got {file!r}")
 
-    with file.open(mode="r") as f:
+    with file.open(mode="r", encoding="utf-8") as f:
         return parse_yaml_raw_as(model_type, f)
