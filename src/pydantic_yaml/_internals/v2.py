@@ -295,9 +295,12 @@ def to_yaml_file(
     else:
         raise TypeError(f"Expected Path, str, or stream, but got {file!r}")
 
+    # Serialize fully before opening the file: opening with mode="w" truncates it,
+    # so a serialization error would otherwise wipe the existing contents (see #347).
+    buffer = StringIO()
+    _write_yaml_model(buffer, model, **write_kwargs)  # type: ignore
     with file.open(mode="w") as f:
-        _write_yaml_model(f, model, **write_kwargs)  # type: ignore
-        return
+        f.write(buffer.getvalue())
 
 
 def parse_yaml_raw_as(model_type: type[T], raw: str | bytes | IOBase) -> T:
