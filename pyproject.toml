@@ -46,7 +46,7 @@ dev = [
     "pytest>=9.0.0",
     "hatchling>=1.30.1",
     "hatch-vcs>=0.5.0",
-    "ty>=0.0.49",
+    "ty>=1.2.0",
     "pyrefly>=1.0.0",
     "prek>=0.4.4",
 ]
@@ -68,6 +68,7 @@ cache-keys = [
     { git = { commit = true, tags = true } },
 ]
 exclude-newer = "7 days" # minimize supply chain attack surface
+exclude-newer-package = { ty = "2026-12-06T00:00:00Z" } # TEMP: allow ty 1.2.0 before cooldown; remove after 2026-12-12
 
 [tool.setuptools]
 zip-safe = false
