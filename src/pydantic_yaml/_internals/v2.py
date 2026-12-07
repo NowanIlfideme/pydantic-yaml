@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from io import BytesIO, IOBase, StringIO
 from pathlib import Path
 from textwrap import dedent
+from enum import Enum
 from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel, RootModel, TypeAdapter
@@ -49,10 +50,33 @@ def _get_doc(obj: BaseModel | FieldInfo | Any, opts: CommentsOptions) -> str | N
     return None
 
 
+def _json_key(key: Any) -> Any:
+    """Get the key as it appears after the JSON round-trip (JSON object keys are always strings)."""
+    if isinstance(key, Enum):
+        key = key.value
+    if isinstance(key, str):
+        return key
+    if isinstance(key, bool):
+        return "true" if key else "false"
+    if key is None:
+        return "null"
+    return str(key)
+
+
+def _serialized_name(fld_name: str, fld_info: FieldInfo, by_alias: bool | None, model: BaseModel) -> str:
+    """Get the key under which the field is written in the YAML output."""
+    if by_alias is None:
+        by_alias = bool(type(model).model_config.get("serialize_by_alias", False))
+    if by_alias:
+        return fld_info.serialization_alias or fld_info.alias or fld_name
+    return fld_name
+
+
 def _add_descriptions(
     ystruct: CommentedMap | CommentedSeq,  # or other stuff...
     obj: BaseModel | Mapping | Sequence | Any,
     opts: CommentsOptions,
+    by_alias: bool | None = None,
 ) -> None:
     """Add descriptions from the object to the yaml struct (modifying it).
 
@@ -83,26 +107,29 @@ def _add_descriptions(
         for fld_name, fld_info in flds.items():
             if not isinstance(ystruct, CommentedMap):
                 raise NotImplementedError("Can't add field descriptions to non-mapping YAML structures.")
-            if fld_name in ystruct.keys():
+            key = _serialized_name(fld_name, fld_info, by_alias, obj)
+            if key in ystruct.keys():
                 # Add field description (if any/allowed)
                 fld_desc = _get_doc(fld_info, opts=opts)
                 if fld_desc is not None:
                     # Convert multi-line descriptions to single-line by replacing newlines with spaces
                     fld_desc_single = fld_desc.replace("\n", " ").strip()
-                    ystruct.yaml_add_eol_comment(fld_desc_single, key=fld_name)
+                    ystruct.yaml_add_eol_comment(fld_desc_single, key=key)
 
                 # Recurse into fields
                 fld_obj = getattr(obj, fld_name, None)
-                if isinstance(fld_obj, BaseModel | Sequence | Mapping):
-                    _add_descriptions(ystruct[fld_name], fld_obj, opts=opts)
+                if isinstance(fld_obj, BaseModel | Sequence | Mapping) and not isinstance(fld_obj, str):
+                    _add_descriptions(ystruct[key], fld_obj, opts=opts, by_alias=by_alias)
                 # otherwise - no additional descriptions
     elif isinstance(obj, Sequence) and isinstance(ystruct, CommentedSeq):
         # Recurse into parts of the sequence; needed in cases of `list[dict[str, MyModel]]` and such
         for i, sub_obj in enumerate(obj):
-            _add_descriptions(ystruct[i], sub_obj, opts=opts)
+            _add_descriptions(ystruct[i], sub_obj, opts=opts, by_alias=by_alias)
     elif isinstance(obj, Mapping) and isinstance(ystruct, CommentedMap):
         for key, sub_obj in obj.items():
-            _add_descriptions(ystruct[key], sub_obj, opts=opts)
+            key = _json_key(key)
+            if key in ystruct:
+                _add_descriptions(ystruct[key], sub_obj, opts=opts, by_alias=by_alias)
 
 
 def _write_yaml_model(
@@ -169,7 +196,9 @@ def _write_yaml_model(
         rt_yaml = YAML(typ="rt", pure=True)
         ystruct = rt_yaml.load(temp_stream.getvalue())
         if isinstance(ystruct, CommentedMap | CommentedSeq):
-            _add_descriptions(ystruct, obj=model, opts=add_comments)
+            _add_descriptions(
+                ystruct, obj=model, opts=add_comments, by_alias=json_kwargs.get("by_alias")
+            )
             rt_yaml.dump(ystruct, stream)
         else:
             # Don't know what to do with this; just write the original value
